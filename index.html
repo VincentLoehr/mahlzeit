@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-aQGO8ClnGYcv7QhC3LmRRcGi1ZSlgk910Ftp+3f5EJw=' 'sha256-92H9msrQZ1tNTYixRvqUeluF/V8+dx72UZF3IKktn9o=' 'sha256-1yWpAXoANppUI3nWlLbZI0OhDS20AT+DX+ueJwYYR14=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js; script-src-attr 'none'; img-src 'self' data: blob:; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-aQGO8ClnGYcv7QhC3LmRRcGi1ZSlgk910Ftp+3f5EJw=' 'sha256-92H9msrQZ1tNTYixRvqUeluF/V8+dx72UZF3IKktn9o=' 'sha256-DlY3AaK7yrIhYDeRZ9W1XGzn1dtBcxEpZcq2z+U1SDM=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js; script-src-attr 'none'; img-src 'self' data: blob:; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -764,6 +764,13 @@
 #scr-track .mv{font-size:clamp(12px,3.3vw,15px);overflow-wrap:anywhere}
 .history-caption{font-size:13px;font-weight:650;margin:18px 0 10px}
 .history-hint{margin:8px 0 14px;line-height:1.55;color:var(--ink-soft);font-size:12px}
+.batch-panel{background:var(--card-2);border:1px solid var(--line);border-radius:14px;padding:13px;margin:12px 0;font-size:13px;line-height:1.55;color:var(--ink)}
+.batch-panel strong{display:block;color:var(--lime);font-size:16px;margin:4px 0}
+.batch-actions{display:flex;gap:8px;margin-top:10px}
+.batch-actions>*{flex:1;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--ink);font:inherit;font-weight:700;text-decoration:none;padding:11px 3px;text-align:center;cursor:pointer}
+.batch-actions a{background:#bbf6d2;color:#123c28}
+.batch-archive summary{cursor:pointer;padding:12px 0;color:var(--ink-soft)}
+.history-edit{display:block;margin:4px 0 0 auto;cursor:pointer;color:var(--ink);background:var(--card-2);border:1px solid var(--line);border-radius:9px;padding:10px;font-size:13px}
 .history-entry .tm-name{overflow-wrap:anywhere;margin:3px 0}
 .history-entry .tm-kcal{line-height:1.6}
 .history-entry .history-energy{color:var(--lime);font-size:15px;white-space:nowrap;align-self:center}
@@ -2516,24 +2523,40 @@ function openTrackAddMenu(dIdx){
   };
 }
 // Pro-Eintrag anpassen: Portionsgewicht (bei gekochtem) ODER Makros — ohne das Rezept zu ändern
-function openTrackAdjust(dIdx, i){
-  const entry=todayRef().meals[i]; if(!entry) return;
-  const m=mealById(entry.id); if(!m) return;
-  const batch=batchFor(entry);const cooked=!!batch||!!m.per100Scan;
-  const cur=entryMacros(entry);
-  let g = entry.g || batch?.portionG || m.scanG || 100;
+function openTrackAdjust(entry,key=localDayKey(new Date())){
+  const day=storedDay(key);
+  if(!day?.meals.includes(entry))return;
+  const m=mealById(entry.id)||{name:'Früherer Eintrag'};
+  const past=!!historyDate;
+  const label=past?dateFromKey(key).toLocaleDateString('de-DE'):'heute';
+  const base={...entry};
+  if(past&&!base.batch) freezeAt(base,key);
+  const batch=batchFor(base), cooked=!!batch||!!base.batch?.product||(!base.batch&&!!m.per100Scan);
+  const cur=entryMacros(base);
+  let g=entry.g||batch?.portionG||base.batch?.scanG||m.scanG||100;
+  function commit(reset){
+    if(storedDay(key)!==day||!day.meals.includes(entry)){closeModal();renderTrack();return toast('Daten geändert. Bitte erneut öffnen.');}
+    if(past&&base.batch&&(cooked||!reset))entry.batch=base.batch;
+    delete entry.ovr;delete entry.g;
+    if(!reset){
+      if(useOvr)entry.ovr=ov;
+      else if(cooked)entry.g=g;
+    }
+    closeModal();renderTrack();renderWeek();renderCalendar();saveState();
+    toast(reset?'Zurückgesetzt':'Für '+label+' übernommen');
+  }
   let ov = entry.ovr ? {...entry.ovr} : {kcal:cur.kcal, p:cur.p, c:cur.c, f:cur.f};
   let useOvr = !!entry.ovr;
   const mod=document.getElementById('modal');
   // Makros, die ein Portionsgewicht ergibt (bei gekochtem)
-  function fromPortion(gr){ if(!cooked) return ov; return entryMacros({...entry,g:gr,ovr:null}); }
+  function fromPortion(gr){ if(!cooked) return ov; return entryMacros({...base,g:gr,ovr:null}); }
   function draw(){
     const shown = useOvr ? ov : fromPortion(g);
     mod.innerHTML=`<div class="grab"></div>
       <h2>${m.emoji||'🍽️'} ${m.name}</h2>
-      <div class="mh-sub">Nur für diesen Tag — dein Rezept bleibt unverändert.</div>
+      <div class="mh-sub">Nur für ${label} · Dein Rezept bleibt unverändert.</div>
       ${cooked?`
-      <div class="cooked-note" style="margin-bottom:14px">${batch?batchText(batch.date):'📦 Produkt'} · ${batch?.per100.kcal??m.kcal} kcal/100 g</div>
+      ${batch?batchPanel(batch):'<div class="cooked-note">Produkt · '+numDE(base.batch?.kcal??m.kcal)+' kcal/100 g</div>'}
       <label class="imp-l">Portionsgewicht für diesen Tag (g)</label>
       <div class="adj-port">
         <button class="adj-step" data-d="-25">−25</button>
@@ -2550,8 +2573,9 @@ function openTrackAdjust(dIdx, i){
       </div>
       <div class="adj-actions">
         ${(entry.ovr||entry.g)?`<button class="btn ghost" id="adjReset">Zurücksetzen</button>`:''}
-        <button class="btn lime" id="adjSave">Für heute übernehmen</button>
+        <button class="btn lime" id="adjSave">Für ${label} übernehmen</button>
       </div>`;
+    if(batch)bindBatch(mod,m,batch);
     // Portionsgewicht
     const gi=mod.querySelector('#adjG');
     const syncFromPortion=()=>{ useOvr=false; const s=fromPortion(g);
@@ -2564,19 +2588,20 @@ function openTrackAdjust(dIdx, i){
     ['aK','aP','aC','aF'].forEach((id,k)=>{ mod.querySelector('#'+id).oninput=()=>{ useOvr=true;
       ov={kcal:numDE(mod.querySelector('#aK').value), p:numDE(mod.querySelector('#aP').value),
           c:numDE(mod.querySelector('#aC').value), f:numDE(mod.querySelector('#aF').value)}; }; });
-    const rb=mod.querySelector('#adjReset'); if(rb) rb.onclick=()=>{ delete entry.ovr; delete entry.g; closeModal(); renderTrack(); renderWeek(); saveState(); toast('Zurückgesetzt'); };
+    const rb=mod.querySelector('#adjReset'); if(rb)rb.onclick=()=>commit(true);
     mod.querySelector('#adjSave').onclick=()=>{
-      if(useOvr){ ov={kcal:numDE(mod.querySelector('#aK').value), p:numDE(mod.querySelector('#aP').value),
-                      c:numDE(mod.querySelector('#aC').value), f:numDE(mod.querySelector('#aF').value)};
-        entry.ovr=ov; delete entry.g; }
-      else if(cooked){ if(g<=0)return toast('Bitte Portionsgewicht eingeben');entry.g=g; delete entry.ovr; }
-      closeModal(); renderTrack(); renderWeek(); saveState(); toast('Für heute übernommen');
+      if(useOvr){
+        const fields=['aK','aP','aC','aF'].map(id=>mod.querySelector('#'+id).value.trim());
+        if(fields.some(v=>!/^\d+(?:[.,]\d+)?$/.test(v)||!Number.isFinite(Number(v.replace(',','.')))))return toast('Bitte alle vier Werte gültig eingeben.');
+        const [kcal,p,c,f]=fields.map(numDE);ov={kcal,p,c,f};
+      }else if(cooked&&(g<=0||!/^\d+(?:[.,]\d+)?$/.test(gi.value.trim())))return toast('Bitte Portionsgewicht eingeben');
+      commit(false);
     };
   }
   draw(); openModal();
 }
 // Tracker nutzt den Heute-Plan des aktiven Nutzers (e.done pro Mahlzeit)
-// Schreibaktionen bleiben auf den tatsächlichen heutigen Tag beschränkt.
+// Im Verlauf wird der gespeicherte Tag separat über storedDay geladen.
 function todayRef(){
   const u=users[au]; const wk=weekOf(u, todayKey());
   const dow=(new Date().getDay()+6)%7;
@@ -2638,7 +2663,8 @@ function renderHistory(key){
   const rows=done.map(e=>({e,v:historicMacros(e,key)})),values=rows.map(x=>x.v).filter(Boolean);
   const list=document.getElementById('track-list');
   document.getElementById('health-fb').innerHTML='';
-  document.getElementById('burn-row').innerHTML=day?.burn?`<div class="history-hint">Aktivitätsverbrauch · ${numDE(day.burn)} kcal</div>`:'';
+  if(day)renderBurnRow(day,key);
+  else document.getElementById('burn-row').replaceChildren();
   if(!done.length){
     document.getElementById('trackRing').style.display='none';
     list.innerHTML='<div class="history-empty">Für diesen Tag sind keine getrackten Mahlzeiten gespeichert.</div>';return;
@@ -2652,13 +2678,14 @@ function renderHistory(key){
   if(values.length!==done.length)hints.push('Einträge ohne verfügbare Nährwerte fehlen in der Summe.');
   const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
   list.innerHTML=`<div class="history-caption">${done.length} ${done.length===1?'Mahlzeit':'Mahlzeiten'} getrackt</div>`+
-    rows.map(({e,v})=>{const m=mealById(e.id);return `<div class="track-meal history-entry">
+    rows.map(({e,v},i)=>{const m=mealById(e.id);return `<div class="track-meal history-entry">
     <div class="tm-thumb">${m?.photo?`<img ${photoAttr(m.photo)} alt="">`:esc(m?.emoji||'🍽️')}</div>
     <div class="tm-info"><div class="tm-label">${fmtTime(e.t??labelTime[e.l]??900)} · ${esc(e.l)}</div>
     <div class="tm-name">${esc(m?.name||'Früherer Eintrag')}</div>
     <div class="tm-kcal">${v?batchTag(v)+(v.product?v.portionG+' g · ':'')+numDE(v.p)+' g Protein · '+numDE(v.c)+' g KH · '+numDE(v.f)+' g Fett':'Werte fehlen'}</div></div>
-    <b class="history-energy">${v?(v.estimated?'≈ ':'')+numDE(v.kcal)+' kcal':'–'}</b></div>`;}).join('')+
+    <div><b class="history-energy">${v?(v.estimated?'≈ ':'')+numDE(v.kcal)+' kcal':'–'}</b><button class='history-edit' data-row='${i}'>Bearbeiten</button></div></div>`;}).join('')+
     (hints.length?`<p class="history-hint">${hints.join(' ')}</p>`:'');
+  list.querySelectorAll('.history-edit').forEach(b=>b.onclick=()=>openTrackAdjust(rows[+b.dataset.row].e,key));
 }
 function renderTrack(){
   renderTrackDate();
@@ -2702,21 +2729,20 @@ function renderTrack(){
   });
   list.querySelectorAll('.tm-type').forEach(el=>{ el.onclick=(e)=>{ e.stopPropagation(); openSlotType(dIdx, +el.dataset.type, renderTrack, todayRef()); }; });
   // Makro-/Portionszeile → Pro-Tag-Anpassung (ändert NICHT das Rezept)
-  list.querySelectorAll('.tm-adj').forEach(el=>{ el.onclick=(e)=>{ e.stopPropagation(); openTrackAdjust(dIdx, +el.dataset.adj); }; });
+  list.querySelectorAll('.tm-adj').forEach(el=>{ el.onclick=(e)=>{ e.stopPropagation(); openTrackAdjust(tm[+el.dataset.adj]); }; });
   // Name/Bild → Rezept ansehen
   list.querySelectorAll('[data-rec]').forEach(el=>{ el.onclick=(e)=>{ if(e.target.closest('.tm-type')||e.target.closest('.tm-adj'))return; openRecipe(+el.dataset.rec,tm[+el.closest('.track-meal').querySelector('.tm-adj').dataset.adj]); }; });
   document.getElementById('trackAdd').onclick=()=>openTrackAddMenu(dIdx);
   updateRing();
 }
 // Verbrauchte Kalorien des Tages (z.B. aus Apple Health abgelesen) eintragen
-function renderBurnRow(){
+function renderBurnRow(d=todayDay(),key=null){
   const el=document.getElementById('burn-row'); if(!el) return;
-  const d=todayDay();
   el.innerHTML=`
     <div class="burn-box">
       <div class="burn-ico">🔥</div>
       <div class="burn-info">
-        <div class="burn-label">Heute verbraucht (Sport/Schritte)</div>
+        <div class="burn-label">${key?dateFromKey(key).toLocaleDateString("de-DE"):"Heute"} verbraucht (Sport/Schritte)</div>
         <div class="burn-sub">wird aufs Ziel draufgerechnet</div>
       </div>
       <div class="burn-ctrl">
@@ -2726,7 +2752,16 @@ function renderBurnRow(){
       </div>
     </div>`;
   const inp=el.querySelector('#burnIn');
-  const commit=v=>{ d.burn=Math.max(0, parseInt(v)||0); inp.value=d.burn; updateRing(); saveState(); };
+  const commit=v=>{
+    const before=numDE(d.burn); d.burn=Math.max(0,parseInt(v)||0); inp.value=d.burn;
+    if(key){
+      if(d.trackedGoals)d.trackedGoals.kcal+=d.burn-before;
+      const values=d.meals.filter(e=>e.done).map(e=>historicMacros(e,key)).filter(Boolean);
+      if(values.length)renderTotals(d,values,d.trackedGoals||macroTargets(d),true);
+      renderWeek();
+    }else updateRing();
+    saveState();
+  };
   inp.onchange=()=>commit(inp.value);
   el.querySelectorAll('.burn-step').forEach(b=>b.onclick=()=>commit((parseInt(inp.value)||0)+(+b.dataset.d)));
 }
@@ -2996,16 +3031,18 @@ let nextPotId=3;
 // ===== Koch-Charge: aus tatsächlichen Zutaten + Nettogewicht → Makros pro 100g =====
 function applyCook(m, cookIngs, grossG, tareG, portionG){
   // Abgehakte Alt-Einträge vor dem Wechsel für beide Profile sichern.
-  for(const u of users)for(const w of Object.values(u.weeks||{}))for(const day of w.days)
-    for(const entry of day.meals)if(entry.id===m.id&&entry.done&&!entry.batch)lockBatch(entry);
-  const net=Math.max(1, grossG - tareG);
+  for(const u of users)for(const [wk,w] of Object.entries(u.weeks||{}))w.days.forEach((day,i)=>{
+    for(const entry of day.meals)if(entry.id===m.id&&entry.done&&!entry.batch)freezeAt(entry,shiftTrackDay(wk,i));
+  });
+  const archive=priorBatches(m);
+  const net=numDE(grossG-tareG);
   let kcal=0,p=0,c=0,f=0;
   cookIngs.forEach(x=>{ const mac=ingMacros(x[0], parseFloat((x[2]||'').toString())); const g=parseFloat(x[1])||0; const r=g/100;
     kcal+=mac.kcal*r; p+=mac.p*r; c+=mac.c*r; f+=mac.f*r; });
   const per100={ kcal:numDE(kcal/net*100), p:+(p/net*100).toFixed(1), c:+(c/net*100).toFixed(1), f:+(f/net*100).toFixed(1) };
   const pG=portionG||150;
   const portions=Math.round(net/pG*2)/2;   // in halben Portionen
-  m.cooked={ date:Date.now(), netG:Math.round(net), grossG, tareG, per100, portionG:pG,
+  m.cooked={ archive,date:Date.now(), netG:net, grossG, tareG, per100, portionG:pG,
     portionsTotal:portions, portionsLeft:portions, ings:cookIngs.map(x=>[x[0],x[1],x[2]]) };
 }
 // Portionen-Vorrat verändern (gemeinsam mit Xenia synchron)
@@ -3026,6 +3063,67 @@ function lockBatch(e){
   const b=m.cooked;
   e.batch=b?{date:b.date,portionG:b.portionG,per100:{...b.per100}}:
     {original:true,kcal:m.kcal,p:m.p,c:m.c,f:m.f};
+}
+function freezeAt(e,key){
+  const m=mealById(e.id);
+  if(!m||e.batch)return;
+  if(m.cooked&&localDayKey(new Date(m.cooked.date))>key){
+    e.batch={original:true,estimated:true,kcal:m.kcal,p:m.p,c:m.c,f:m.f};
+  }else lockBatch(e);
+}
+function priorBatches(m){
+  const seen=new Map();
+  function add(b){
+    if(b?.per100&&b.date&&!seen.has(b.date))seen.set(b.date,{date:b.date,netG:b.netG,portionG:b.portionG,per100:{...b.per100}});
+  }
+  add(m.cooked);
+  (m.cooked?.archive||[]).forEach(add);
+  for(const u of users)for(const w of Object.values(u.weeks||{}))for(const day of w.days)
+    for(const e of day.meals)if(e.id===m.id)add(e.batch);
+  return [...seen.values()].sort((a,b)=>b.date-a.date);
+}
+function batchLines(b){
+  const fmt=v=>numDE(v).toLocaleString('de-DE',{maximumFractionDigits:1});
+  const q=b.per100;
+  const title=b.date?batchText(b.date)+' · '+new Date(b.date).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'Kochvorschau';
+  return [title+(b.netG?' · '+fmt(b.netG)+' g netto':''),fmt(q.kcal)+' kcal pro 100 g',
+    fmt(q.p)+' g Protein · '+fmt(q.c)+' g KH · '+fmt(q.f)+' g Fett'];
+}
+function batchPanel(b){
+  const [stamp,energy,macros]=batchLines(b);
+  return '<div class="batch-panel">'+stamp+'<strong>'+energy+'</strong>'+macros+
+    '<div class="batch-actions"><button type="button">Kopieren</button><a target="_blank" rel="noopener noreferrer">WhatsApp ↗</a></div></div>';
+}
+function bindBatch(root,m,b){
+  const msg=[m.name,...batchLines(b)].join('\n');
+  const box=root.querySelector('.batch-actions');
+  box.querySelector('a').href='https://wa.me/?text='+encodeURIComponent(msg);
+  const btn=box.querySelector('button');
+  btn.onclick=async()=>{
+    try{await navigator.clipboard.writeText(msg);}
+    catch{
+      const field=document.createElement('textarea');
+      field.value=msg;field.readOnly=true;field.style.cssText='width:100%;height:100px;font-size:16px';
+      box.after(field);field.focus();field.select();field.setSelectionRange(0,msg.length);
+      try{if(!document.execCommand('copy'))throw Error();field.remove();}
+      catch{toast('Text markieren und kopieren');return;}
+    }
+    btn.textContent='Kopiert ✓';setTimeout(()=>btn.textContent='Kopieren',1800);
+  };
+}
+function showBatches(root,m,selected){
+  const list=priorBatches(m);
+  const add=(el,b)=>{
+    const card=document.createElement('div');card.innerHTML=batchPanel(b);bindBatch(card,m,b);el.append(card);
+  };
+  if(selected?.per100&&selected.date!==m.cooked?.date){root.append('Deine Portion');add(root,selected);}
+  if(m.cooked){root.append('Aktuelle Charge');add(root,m.cooked);}
+  const earlier=list.filter(b=>b.date!==m.cooked?.date&&b.date!==selected?.date);
+  if(!earlier.length)return;
+  const archive=document.createElement('details');archive.className='batch-archive';
+  archive.innerHTML='<summary>Frühere Chargen ('+earlier.length+')</summary>';
+  archive.ontoggle=()=>{if(archive.open&&archive.children.length===1)earlier.forEach(b=>add(archive,b));};
+  root.append(archive);
 }
 function batchText(date){
   return 'Charge vom '+new Date(date).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
@@ -3077,7 +3175,8 @@ function openRecipe(id,entry=null){
     <div class="ed-photo" style="${m.photo?'':'background:'+m.g}">${m.photo?`<img ${photoAttr(m.photo)} style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:16px">`:m.emoji}</div>
     <h2>${m.name}</h2>
     <div class="mh-sub">${(()=>{const v=entryMacros(entry||{id});return batchTag(v)+v.kcal+' kcal · '+v.p+' g P / '+v.c+' g KH / '+v.f+' g F'+(!v.cooked&&!v.product&&w?' · '+w+' g Rezept':'');})()}</div>
-    ${m.cooked?`<div class="cooked-note">Aktuelle ${batchText(m.cooked.date)} · ${m.cooked.per100.kcal} kcal/100 g · Portion ${m.cooked.portionG} g</div>
+    <div id="recipeBatches"></div>
+    ${m.cooked?`
     <div class="portion-box">
       <div class="pb-label">Noch übrig</div>
       <div class="pb-ctrl">
@@ -3091,6 +3190,7 @@ function openRecipe(id,entry=null){
     ${m.steps?`<div class="recipe-steps-label">Zubereitung</div><div class="recipe-steps">${m.steps.replace(/</g,'&lt;').replace(/\n/g,'<br>')}</div>`:''}
     <button class="btn lime" id="recCook">🍲 Große Portion kochen</button>
     <button class="btn" id="recEdit">✏️ Rezept bearbeiten</button>`;
+  showBatches(mod.querySelector('#recipeBatches'),m,entry?.batch);
   mod.querySelector('#recEdit').onclick=()=>openEditor(id);
   mod.querySelector('#recCook').onclick=()=>openCookSession(id);
   if(m.cooked){
@@ -3113,12 +3213,11 @@ function openCookSession(id){
   let portionG = (m.cooked&&m.cooked.portionG) || 150;
   function tare(){ const p=pots.find(x=>x.id===potId); return p?p.tare:0; }
   function preview(){
-    const g=numDE(gross); const net=Math.max(0,g-tare());
+    const g=numDE(gross); const net=numDE(Math.max(0,g-tare()));
     let kc=0,pp=0,cc=0,ff=0; cIngs.forEach(x=>{const mac=ingMacros(x[0],parseFloat(x[2]));const gr=parseFloat(x[1])||0;const r=gr/100;kc+=mac.kcal*r;pp+=mac.p*r;cc+=mac.c*r;ff+=mac.f*r;});
     return {net, per100:net>0?{kcal:numDE(kc/net*100),p:+(pp/net*100).toFixed(1),c:+(cc/net*100).toFixed(1),f:+(ff/net*100).toFixed(1)}:null, total:Math.round(kc)};
   }
   function draw(){
-    const pv=preview();
     mod.innerHTML=`<div class="grab"></div>
       <h2>🍲 ${m.name} kochen</h2>
       <div class="mh-sub">Zutaten und Gewicht anpassen. Die neue Charge gilt für alle offenen und künftigen Portionen.</div>
@@ -3138,29 +3237,33 @@ function openCookSession(id){
         </div>
         <div class="ocr-field"><label>Gesamt mit Topf (g)</label><input id="grossIn" inputmode="decimal" value="${gross}" placeholder="z.B. 3200"></div>
         <div class="ocr-field"><label>Portionsgröße (g)</label><input id="portIn" inputmode="decimal" value="${portionG}" placeholder="z.B. 350"></div>
-        <div class="weigh-calc">
-          <div>Essen netto: <b>${pv.net||0} g</b>${pv.net>0?` · <b>${Math.round(pv.net/portionG*2)/2}</b> Portionen`:''}</div>
-          ${pv.per100?`<div class="per100">${pv.per100.kcal} kcal · ${pv.per100.p}P / ${pv.per100.c}C / ${pv.per100.f}F <span>pro 100 g</span></div>`:'<div style="color:var(--ink-soft);font-size:12px">Topf &amp; Gesamtgewicht eingeben für Makros/100g</div>'}
-        </div>
+        <div class="weigh-calc"></div>
       </div>
       <button class="btn lime" id="cookSave">Charge speichern</button>`;
     // Stepper/Mengen
     mod.querySelectorAll('.stepper button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;cIngs[i][1]=Math.max(0,(parseFloat(cIngs[i][1])||0)+(+b.dataset.s)*((cIngs[i][1]>=50)?10:1));draw();});
-    mod.querySelectorAll('.amt').forEach(inp=>inp.oninput=()=>{cIngs[+inp.dataset.i][1]=numDE(inp.value); const pv=preview();
-      const pc=mod.querySelector('.weigh-calc'); if(pc) pc.innerHTML=`<div>Essen netto: <b>${pv.net||0} g</b>${pv.net>0?` · <b>${Math.round(pv.net/portionG*2)/2}</b> Portionen`:''}</div>${pv.per100?`<div class="per100">${pv.per100.kcal} kcal · ${pv.per100.p}P / ${pv.per100.c}C / ${pv.per100.f}F <span>pro 100 g</span></div>`:''}`;});
+    mod.querySelectorAll('.amt').forEach(inp=>inp.oninput=()=>{cIngs[+inp.dataset.i][1]=numDE(inp.value);updCalc();});
     mod.querySelectorAll('.ing-del').forEach(b=>b.onclick=()=>{cIngs.splice(+b.dataset.del,1);draw();});
     mod.querySelector('#cookAddIng').onclick=()=>{ openIngPicker(name=>{ const mac=ingMacros(name); cIngs.push([name,100,mac.kcal+' kcal/100g']); draw(); }); };
     // Topf-Auswahl
     mod.querySelector('#potSel').onchange=e=>{ if(e.target.value==='__new'){ openPotEdit(null, newId=>{ potId=newId; draw(); }); } else { potId=+e.target.value; draw(); } };
-    const updCalc=()=>{ const pv=preview(); const pc=mod.querySelector('.weigh-calc');
-      if(pc) pc.innerHTML=`<div>Essen netto: <b>${pv.net||0} g</b>${pv.net>0?` · <b>${Math.round(pv.net/portionG*2)/2}</b> Portionen`:''}</div>${pv.per100?`<div class="per100">${pv.per100.kcal} kcal · ${pv.per100.p}P / ${pv.per100.c}C / ${pv.per100.f}F <span>pro 100 g</span></div>`:'<div style="color:var(--ink-soft);font-size:12px">Gesamtgewicht eingeben</div>'}`; };
+    const updCalc=()=>{
+      const pv=preview(),pc=mod.querySelector('.weigh-calc');
+      pc.innerHTML=pv.per100?'<div>'+Math.round(pv.net/portionG*2)/2+' Portionen</div>'+batchPanel({netG:pv.net,per100:pv.per100}):'Gesamtgewicht inklusive Topf für Makros pro 100 g eingeben.';
+      if(pv.per100)bindBatch(pc,m,{netG:pv.net,per100:pv.per100});
+    };
+    updCalc();
     mod.querySelector('#grossIn').oninput=e=>{ gross=e.target.value; updCalc(); };
     mod.querySelector('#portIn').oninput=e=>{ portionG=numDE(e.target.value)||150; updCalc(); };
     mod.querySelector('#cookSave').onclick=()=>{
       const g=numDE(gross); if(g<=tare()){ toast('Gesamtgewicht muss größer als der Topf sein'); return; }
       portionG=numDE(mod.querySelector('#portIn').value);if(portionG<=0)return toast('Bitte gültige Portionsgröße eingeben');
       applyCook(m, cIngs, g, tare(), portionG); m.cooked.potId=potId;
-      closeModal(); renderCook(); renderTrack(); renderWeek(); renderCalendar(); renderLib(); saveState();
+      renderCook(); renderTrack(); renderWeek(); renderCalendar(); renderLib(); saveState();
+      mod.innerHTML='<div class="grab"></div><h2></h2><div id="batchResult"></div><button class="btn lime" id="batchDone">Fertig</button>';
+      mod.querySelector('h2').textContent=m.name;
+      showBatches(mod.querySelector('#batchResult'),m);
+      mod.querySelector('#batchDone').onclick=closeModal;mod.scrollTop=0;
       toast(m.name+': '+m.cooked.portionsTotal+' Portionen · '+m.cooked.per100.kcal+' kcal/100g');
     };
   }
@@ -3251,10 +3354,14 @@ function renderCook(){
       </div>
       <div style="font-size:11px;color:var(--ink-soft);font-weight:600;margin-bottom:6px">Automatisch eingeplant für:</div>
       <div class="covers">${covers.map(c=>`<span class="cov">${c}</span>`).join('')}</div>
-      ${mealById(s.id).cooked?`<div class="cooked-note" style="margin-bottom:8px">${batchText(mealById(s.id).cooked.date)} · ${mealById(s.id).cooked.per100.kcal} kcal/100g</div>`:''}
+      <div data-batch-id="${s.id}"></div>
       <button class="cook-btn" data-cook="${s.id}">🍲 Jetzt kochen &amp; wiegen</button>
       <button class="cook-btn ghost" data-recipe="${s.id}" style="margin-top:6px">Rezept ansehen</button>
     </div>`;}).join('');
+  document.querySelectorAll('#cook-list [data-batch-id]').forEach(el=>{
+    const m=mealById(+el.dataset.batchId);
+    if(m.cooked){el.innerHTML=batchPanel(m.cooked);bindBatch(el,m,m.cooked);}
+  });
   document.getElementById('cook-list').querySelectorAll('[data-cook]').forEach(b=>{
     b.onclick=()=>openCookSession(+b.dataset.cook);});
   document.getElementById('cook-list').querySelectorAll('[data-recipe]').forEach(b=>{
