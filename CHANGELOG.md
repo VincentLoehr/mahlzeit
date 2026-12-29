@@ -2,6 +2,15 @@
 
 Die neuesten Änderungen stehen oben. Die kurzen Links öffnen den jeweiligen Commit mit allen Codeänderungen. Die Datumsangaben beziehen sich auf den Stand in GitHub.
 
+## 1.9 · Weitere Portionen am selben Tag
+
+29.12.2026 · [fb73ab5](https://github.com/VincentLoehr/mahlzeit/commit/fb73ab5f42239310db84d97fb3ade3e887044382)
+
+- Tippe bei einer gegessenen Mahlzeit auf **＋ Weitere Portion**. Gib das neue Gewicht ein oder übernimm die bisherige Menge. Bei Rührei und Spiegelei genügt die Stückzahl.
+- Die Vorschau zeigt die zusätzlichen Kalorien und Makros. Die neue Portion verwendet dieselbe Charge. Manuelle Nährwertkorrekturen bleiben bei der ursprünglichen Portion.
+- Mehrere Portionen desselben Gerichts sind pro Tag nummeriert und einzeln bearbeitbar. Auch im Tagesverlauf kannst du eine Portion nachtragen.
+- Der Vorrat der aktuellen Kochcharge berücksichtigt die tatsächlich eingetragene Menge.
+
 ## 1.8.2 · Portionsgewicht und Gefäß
 
 29.12.2026 · [8ef59c9](https://github.com/VincentLoehr/mahlzeit/commit/8ef59c9f9304f906000f4f9922553b53e20809cd)
