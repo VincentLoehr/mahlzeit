@@ -1032,7 +1032,7 @@ for(const [id,name] of [[22,'Rührei'],[23,'Spiegelei']]){
 }
 const mealById = id => meals.find(m=>m.id===id);
 // Gesamtgewicht eines Gerichts = Summe der Zutatenmengen (g)
-function mealWeight(m){ if(!m||!m.ings) return 0;
+function mealWeight(m){ if(m?.netRecipeG>0)return recipeGrams(m); if(!m||!m.ings) return 0;
   return Math.round(m.ings.reduce((s,x)=>s+(parseFloat(x[1])||0),0)); }
 
 // Zutaten-DB pro 100g: [Name, kcal, Protein, Carbs, Fett]  (in echt: Open Food Facts)
@@ -2450,7 +2450,9 @@ function openEditor(id,seed,onSaved){
   let steps = m.steps||'';
   // Zutaten mit Makros pro 100g: {name, amt, kcal, p, c, f}
   const ings = m.ings.map(x=>{const mac=ingMacros(x[0], parseFloat(x[2])); return {name:x[0], amt:x[1], ...mac};});
-  // Makro-Overrides (wenn der Nutzer sie selbst setzt)
+  const showWeight=!m.per100Scan&&!m.egg;
+  let weightText=m.netRecipeG>0?String(numDE(m.netRecipeG)):null;
+  const sumG=()=>numDE(ings.reduce((n,x)=>n+numDE(x.amt),0));
   const initialAmounts=JSON.stringify(ings);
   let resetRequested=false;
   let manual = (m.macroManual===true);
@@ -2550,6 +2552,12 @@ function openEditor(id,seed,onSaved){
         <div id="offLive">${offHTML()}</div>
       </div>
 
+      ${showWeight?`<div class="macro-box">
+        <label class="imp-l" for="edTotal">Gesamtgewicht der Mahlzeit (g)</label>
+        <div class="adj-port"><input id="edTotal" inputmode="decimal" placeholder="Gewicht in g"></div>
+        <button type="button" class="goal-edit" style="margin-top:8px;min-height:40px" id="edSum"></button>
+        <div class="adj-or" id="edHint"></div>
+      </div>`:''}
       <div class="macro-box">
         <div class="macro-box-top">
           <span class="mt">${m.per100Scan?'Nährwerte pro 100 g':'Nährwerte gesamt'}</span>
@@ -2573,6 +2581,21 @@ function openEditor(id,seed,onSaved){
       </div>
       <button class="btn lime" id="saveMeal">${m._new?'Eintrag anlegen':'Änderungen speichern'}</button>`;
 
+    const weight=mod.querySelector('#edTotal'),sumButton=mod.querySelector('#edSum');
+    function syncWeight(){
+      if(!weight)return;
+      const grams=sumG();
+      if(weightText===null)weight.value=grams||'';
+      sumButton.hidden=!(grams>0);
+      sumButton.textContent='Zutatensumme übernehmen · '+grams+' g';
+      mod.querySelector('#edHint').textContent=weightText===null?'Automatisch aus den Zutaten. Du kannst das gewogene Endgewicht eintragen.':'Manuelles Gewicht bleibt bei Änderungen der Zutaten erhalten.';
+    }
+    if(weight){
+      weight.value=weightText??'';
+      weight.oninput=()=>{weightText=weight.value.trim();syncWeight();};
+      sumButton.onclick=()=>{weightText=null;syncWeight();};
+      syncWeight();
+    }
     if(m.per100Scan)mod.querySelector('#edScanG').oninput=e=>{defaultG=numDE(e.target.value);};
     mod.querySelector('#entryKind').onchange=e=>{kind=e.target.value;};
     document.getElementById('edName').oninput=e=>{name=e.target.value;};
@@ -2592,7 +2615,7 @@ function openEditor(id,seed,onSaved){
       }catch(err){} }
     };
     // Stepper / Mengen → Auto-Makros aktualisieren sich
-    const refreshMacros=()=>{ if(!manual){ const a=auto();
+    const refreshMacros=()=>{ syncWeight(); if(!manual){ const a=auto();
       mod.querySelector('#ovKcal').value=a.kcal; mod.querySelector('#ovP').value=a.p;
       mod.querySelector('#ovC').value=a.c; mod.querySelector('#ovF').value=a.f;
       mod.querySelector('.kl').textContent='kcal · aus '+ings.length+' Zutaten'; } };
@@ -2646,7 +2669,11 @@ function openEditor(id,seed,onSaved){
     document.getElementById('saveMeal').onclick=()=>{
       const fin=shown();
       if(!name.trim()){ document.getElementById('edName').focus(); toast('Bitte Namen eingeben'); return; }
+      if(showWeight&&weightText!==null&&weightText!==''&&(!/^\d+(?:[.,]\d+)?$/.test(weightText)||!(numDE(weightText)>0)||!Number.isFinite(numDE(weightText)))){
+        weight.focus();return toast('Bitte ein positives Gesamtgewicht in Gramm eingeben.');
+      }
       const target = m._new ? {id:nextMealId++, emoji:'🍽️', g:'linear-gradient(135deg,#2e2748,#1f1834)'} : mealById(id);
+      if(showWeight){if(weightText)target.netRecipeG=numDE(weightText);else delete target.netRecipeG;}
       if(m.per100Scan){if(defaultG<=0)return toast('Bitte Portionsgewicht eingeben');target.scanG=defaultG;}
       target.name=name.trim(); target.kind=kind; target.edited=true;
       target.photo=photo||target.photo||null;
@@ -2738,7 +2765,9 @@ function openTrackAdjust(entry,key=localDayKey(new Date()),pending=false){
       <div class="adj-or">Pro Ei ca. 50 g ohne Schale · Öl oder Butter separat tracken.</div>`:''}
     ${original?`<label class="imp-l" for="adjTotal">Gesamtgewicht der Mahlzeit (g)</label>
       <div class="adj-port"><input id="adjTotal" inputmode="decimal" placeholder="Gesamtgewicht" value="${total||''}"></div>
-      <div class="adj-or">${base.batch.kcal} kcal insgesamt · ${!entry.batch?.totalG&&total?'Gewicht aus den Zutaten geschätzt. ':''}Bei Bedarf anpassen.</div>`
+      <div class="adj-or">${base.batch.kcal} kcal insgesamt · Bei Bedarf anpassen.</div>
+      ${ingredientGrams(m)>0?'<button type="button" class="goal-edit" id="adjSum" style="min-height:40px">Zutatensumme übernehmen · '+ingredientGrams(m)+' g</button>':''}
+      ${m.netRecipeG>0?'<button type="button" class="goal-edit" id="adjRecipe">Rezeptgewicht übernehmen · '+recipeGrams(m)+' g</button>':''}`
       :batch?batchPanel(batch):base.batch?.product?'<div class="cooked-note">Produkt · '+base.batch.kcal+' kcal/100 g</div>':''}
     ${base.batch?`<label class="imp-l" for="adjG">${egg?'Anzahl deiner Eier':'Deine Portion (g)'}</label>
       <div class="adj-port"><button class="adj-step" data-d="-${egg?1:25}">−${egg?1:25}</button>
@@ -2794,6 +2823,8 @@ function openTrackAdjust(entry,key=localDayKey(new Date()),pending=false){
     gi.oninput=()=>{manual=false;preview()};
     if(original){
       ti.oninput=gi.oninput;
+      if(get('adjSum'))get('adjSum').onclick=()=>{ti.value=ingredientGrams(m);ti.oninput();};
+      if(get('adjRecipe'))get('adjRecipe').onclick=()=>{ti.value=recipeGrams(m);ti.oninput();};
       if(canShare)get('adjRest').onclick=()=>{
         const rest=numDE(read(ti)-read(gi));
         if(!(read(gi)>0&&rest>0))return toast('Bitte zuerst deine kleinere Portion eintragen.');
@@ -3382,7 +3413,8 @@ function batchFor(e){
   if(e?.batch)return e.batch.original||e.batch.product?null:e.batch;
   return mealById(e?.id)?.cooked||null;
 }
-function recipeGrams(m){
+function recipeGrams(m){return m?.netRecipeG>0?numDE(m.netRecipeG):ingredientGrams(m);}
+function ingredientGrams(m){
   return numDE((m?.ings||[]).reduce((sum,x)=>sum+numDE(x[1]),0));
 }
 function lockBatch(e){
