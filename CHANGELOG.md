@@ -2,6 +2,15 @@
 
 Die neuesten Änderungen stehen oben. Die kurzen Links öffnen den jeweiligen Commit mit allen Codeänderungen. Die Datumsangaben beziehen sich auf den Stand in GitHub.
 
+## 1.10 · Vier aufklappbare Mahlzeiten
+
+29.12.2026 · [a50c74a](https://github.com/VincentLoehr/mahlzeit/commit/a50c74a7022a30bff757b152df2cc20231ced7a0)
+
+- Frühstück, Mittagessen, Abendessen und Snack zeigen ihre Kalorien und die Zahl der Einträge schon eingeklappt. Geplante Mahlzeiten zählen erst nach dem Abhaken zur Bilanz.
+- Tippe auf die Überschrift zum Aufklappen oder direkt auf **+** zum Hinzufügen. Der gewählte Abschnitt öffnet sich nach dem Speichern. Das funktioniert auch an früheren Tagen.
+- Bei der Auswahl aus der Bibliothek kannst du vor dem Tracken die Portion bestätigen. Scans und übernommene Mahlzeiten landen direkt im gewählten Abschnitt.
+- Pre-Workout, Post-Workout und Sonstiges stehen unter Snack und behalten ihre Bezeichnung. Kalorienverbrauch und Tagesfeedback stehen unter den vier Abschnitten.
+
 ## 1.9 · Weitere Portionen am selben Tag
 
 29.12.2026 · [fb73ab5](https://github.com/VincentLoehr/mahlzeit/commit/fb73ab5f42239310db84d97fb3ade3e887044382)
