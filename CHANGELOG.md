@@ -2,6 +2,12 @@
 
 Die neuesten Änderungen stehen oben. Die kurzen Links öffnen den jeweiligen Commit mit allen Codeänderungen. Die Datumsangaben beziehen sich auf den Stand in GitHub.
 
+## 1.8.1 · Anmeldung startet wieder
+
+29.12.2026 · [8ebccd0](https://github.com/VincentLoehr/mahlzeit/commit/8ebccd01dc8d5445ee42511aa8dae9bbb63f4096)
+
+- Die Anmeldung blieb bei „Verbindung wird geprüft …“ hängen. Die korrigierte Prüfsumme erlaubt dem Browser, das Startskript wieder auszuführen. Ein Zurücksetzen des Passworts ist dafür nicht nötig.
+
 ## 1.8 · Nachtrag zum Gesamtgewicht
 
 29.12.2026 · [edf5dd9](https://github.com/VincentLoehr/mahlzeit/commit/edf5dd97f2bafd75f38af8b54aef87052037c7df)
