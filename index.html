@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-aQGO8ClnGYcv7QhC3LmRRcGi1ZSlgk910Ftp+3f5EJw=' 'sha256-92H9msrQZ1tNTYixRvqUeluF/V8+dx72UZF3IKktn9o=' 'sha256-iYKwx4N7028AUhxwtdQbwluZdMCqB6T8vQSDL/+mH5E=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js; script-src-attr 'none'; img-src 'self' data: blob:; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'sha256-aQGO8ClnGYcv7QhC3LmRRcGi1ZSlgk910Ftp+3f5EJw=' 'sha256-92H9msrQZ1tNTYixRvqUeluF/V8+dx72UZF3IKktn9o=' 'sha256-2y9+wotpYpsOPBx36DNcovIvR/cIVMX+RVdtjW2DWyo=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js; script-src-attr 'none'; img-src 'self' data: blob:; frame-src 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3396,7 +3396,7 @@ function applyCook(m, cookIngs, grossG, tareG, portionG){
   let kcal=0,p=0,c=0,f=0;
   cookIngs.forEach(x=>{ const mac=ingMacros(x[0], parseFloat((x[2]||'').toString())); const g=parseFloat(x[1])||0; const r=g/100;
     kcal+=mac.kcal*r; p+=mac.p*r; c+=mac.c*r; f+=mac.f*r; });
-  const per100={ kcal:numDE(kcal/net*100), p:+(p/net*100).toFixed(1), c:+(c/net*100).toFixed(1), f:+(f/net*100).toFixed(1) };
+  const per100={kcal:kcal/net*100,p:p/net*100,c:c/net*100,f:f/net*100};
   const pG=portionG||150;
   const portions=Math.round(net/pG*2)/2;   // in halben Portionen
   m.cooked={ archive,date:Date.now(), netG:net, grossG, tareG, per100, portionG:pG,
@@ -3504,8 +3504,8 @@ function entryMacros(entry){
     const o=entry.ovr;
     return {kcal:numDE(o.kcal),p:numDE(o.p),c:numDE(o.c),f:numDE(o.f),cooked:!!batch&&(!entry.done||!!entry.batch),date:batch?.date,adjusted:true};
   }
-  if(entry.batch?.original){
-    const b=entry.batch;
+  if(entry.batch?.original||(!batch&&!entry.batch&&!m.per100Scan&&entry.g>0)){
+    const b=entry.batch||{kcal:m.kcal,p:m.p,c:m.c,f:m.f,totalG:recipeGrams(m)};
     if(!entry.g||!b.totalG)return {...b,cooked:false};
     const scale=x=>numDE(x*entry.g/b.totalG);
     return {kcal:scale(b.kcal),p:scale(b.p),c:scale(b.c),f:scale(b.f),
@@ -3580,14 +3580,16 @@ function openCookSession(id){
   // Arbeits-Zutaten: letzte Charge, sonst Rezept
   const src = (m.cooked&&m.cooked.ings&&m.cooked.ings.length)?m.cooked.ings:(m.ings||[]);
   let cIngs = src.map(x=>[x[0], parseFloat(x[1])||0, x[2]||'']);
-  let potId = (m.cooked&&m.cooked.potId) || (pots[0]&&pots[0].id) || null;
-  let gross = '';
+  let potId=null;
+  const sumWeight=()=>ingredientGrams({ings:cIngs});
+  const suggested=()=>m.netRecipeG>0&&JSON.stringify(cIngs)===JSON.stringify(m.ings)?recipeGrams(m):sumWeight();
+  let gross=null;
   let portionG = (m.cooked&&m.cooked.portionG) || 150;
   function tare(){ const p=pots.find(x=>x.id===potId); return p?p.tare:0; }
   function preview(){
-    const g=numDE(gross); const net=numDE(Math.max(0,g-tare()));
+    const g=gross===null?suggested():numDE(gross); const net=numDE(Math.max(0,g-tare()));
     let kc=0,pp=0,cc=0,ff=0; cIngs.forEach(x=>{const mac=ingMacros(x[0],parseFloat(x[2]));const gr=parseFloat(x[1])||0;const r=gr/100;kc+=mac.kcal*r;pp+=mac.p*r;cc+=mac.c*r;ff+=mac.f*r;});
-    return {net, per100:net>0?{kcal:numDE(kc/net*100),p:+(pp/net*100).toFixed(1),c:+(cc/net*100).toFixed(1),f:+(ff/net*100).toFixed(1)}:null, total:Math.round(kc)};
+    return {net, per100:net>0?{kcal:kc/net*100,p:+(pp/net*100).toFixed(1),c:+(cc/net*100).toFixed(1),f:+(ff/net*100).toFixed(1)}:null, total:Math.round(kc)};
   }
   function draw(){
     mod.innerHTML=`<div class="grab"></div>
@@ -3604,10 +3606,11 @@ function openCookSession(id){
 
       <div class="cook-weigh">
         <div class="cw-title">Nach dem Kochen wiegen</div>
-        <div class="ocr-field"><label>Topf</label>
-          <select id="potSel" class="pot-sel">${pots.map(p=>`<option value="${p.id}" ${p.id===potId?'selected':''}>${p.emoji} ${p.name} (${p.tare} g)</option>`).join('')}<option value="__new">➕ Neuer Topf…</option></select>
+        <div class="ocr-field"><label for="potSel">Wie gewogen?</label>
+          <select id="potSel" class="pot-sel"><option value="" ${potId===null?'selected':''}>Ohne Gefäß · kein Abzug</option>${pots.map(p=>`<option value="${p.id}" ${p.id===potId?'selected':''}>${p.emoji} ${p.name} (${p.tare} g)</option>`).join('')}<option value="__new">➕ Neuer Topf…</option></select>
         </div>
-        <div class="ocr-field"><label>Gesamt mit Topf (g)</label><input id="grossIn" inputmode="decimal" value="${gross}" placeholder="z.B. 3200"></div>
+        <div class="ocr-field"><label for="grossIn">${potId===null?'Gesamtgewicht ohne Gefäß (g)':'Mit Gefäß (g) · Abzug '+tare()+' g'}</label><input id="grossIn" inputmode="decimal" value="" placeholder="Gewicht in g"></div>
+        <button type="button" class="goal-edit" id="useIngredients"></button>
         <div class="ocr-field"><label>Portionsgröße (g)</label><input id="portIn" inputmode="decimal" value="${portionG}" placeholder="z.B. 350"></div>
         <div class="weigh-calc"></div>
       </div>
@@ -3618,25 +3621,32 @@ function openCookSession(id){
     mod.querySelectorAll('.ing-del').forEach(b=>b.onclick=()=>{cIngs.splice(+b.dataset.del,1);draw();});
     mod.querySelector('#cookAddIng').onclick=()=>{ openIngPicker(name=>{ const mac=ingMacros(name); cIngs.push([name,100,mac.kcal+' kcal/100g']); draw(); }); };
     // Topf-Auswahl
-    mod.querySelector('#potSel').onchange=e=>{ if(e.target.value==='__new'){ openPotEdit(null, newId=>{ potId=newId; draw(); }); } else { potId=+e.target.value; draw(); } };
+    const pickPot=id=>{potId=id; gross=id===null?null:'';draw();};
+    mod.querySelector('#potSel').onchange=e=>e.target.value==='__new'?openPotEdit(null,pickPot):pickPot(e.target.value?+e.target.value:null);
+    const weightBox=mod.querySelector('#grossIn'),useSum=mod.querySelector('#useIngredients');
+    weightBox.value=gross??(suggested()||'');
+    useSum.onclick=()=>{potId=null;gross=String(sumWeight());draw();};
     const updCalc=()=>{
       const pv=preview(),pc=mod.querySelector('.weigh-calc');
-      pc.innerHTML=pv.per100?'<div>'+Math.round(pv.net/portionG*2)/2+' Portionen</div>'+batchPanel({netG:pv.net,per100:pv.per100}):'Gesamtgewicht inklusive Topf für Makros pro 100 g eingeben.';
+      if(gross===null)weightBox.value=suggested()||'';
+      useSum.textContent='Zutatensumme ohne Gefäß übernehmen · '+sumWeight()+' g';
+      pc.innerHTML=pv.per100?'<div>'+numDE(portionG*pv.per100.kcal/100)+' kcal pro Portion · '+Math.round(pv.net/portionG*2)/2+' Portionen</div>'+batchPanel({netG:pv.net,per100:pv.per100}):'Bitte Gewicht '+(potId===null?'ohne Gefäß':'inklusive Gefäß')+' eingeben.';
       if(pv.per100)bindBatch(pc,m,{netG:pv.net,per100:pv.per100});
     };
     updCalc();
     mod.querySelector('#grossIn').oninput=e=>{ gross=e.target.value; updCalc(); };
     mod.querySelector('#portIn').oninput=e=>{ portionG=numDE(e.target.value)||150; updCalc(); };
     mod.querySelector('#cookSave').onclick=()=>{
-      const g=numDE(gross); if(g<=tare()){ toast('Gesamtgewicht muss größer als der Topf sein'); return; }
+      const g=numDE(weightBox.value); if(g<=tare())return toast('Bitte ein positives Nettogewicht eingeben.');
       portionG=numDE(mod.querySelector('#portIn').value);if(portionG<=0)return toast('Bitte gültige Portionsgröße eingeben');
+      if(portionG>numDE(g-tare()))return toast('Portion größer als das Nettogewicht. Bitte Gefäß und Gewicht prüfen.');
       applyCook(m, cIngs, g, tare(), portionG); m.cooked.potId=potId;
       renderCook(); renderTrack(); renderWeek(); renderCalendar(); renderLib(); saveState();
       mod.innerHTML='<div class="grab"></div><h2></h2><div id="batchResult"></div><button class="btn lime" id="batchDone">Fertig</button>';
       mod.querySelector('h2').textContent=m.name;
       showBatches(mod.querySelector('#batchResult'),m);
       mod.querySelector('#batchDone').onclick=closeModal;mod.scrollTop=0;
-      toast(m.name+': '+m.cooked.portionsTotal+' Portionen · '+m.cooked.per100.kcal+' kcal/100g');
+      toast(m.name+': '+m.cooked.portionsTotal+' Portionen · '+numDE(m.cooked.per100.kcal)+' kcal/100g');
     };
   }
   draw(); openModal();
@@ -3794,7 +3804,7 @@ function snapshotState(){
       return { base:u.base, goal:u.goal, accent:u.accent||'lime', macroGoal:u.macroGoal||null, weeks };
     }),
     meals: meals.filter(m=>m.id>=100||m.edited).map(m=>({id:m.id,kind:m.kind,edited:m.edited,bc:m.bc,scanG:m.scanG,per100Scan:m.per100Scan,brand:m.brand,name:m.name,emoji:m.emoji,g:m.g,photo:m.photo||null,
-      kcal:m.kcal,p:m.p,c:m.c,f:m.f,macroManual:!!m.macroManual,protein:!!m.protein,quick:!!m.quick,ings:m.ings,steps:m.steps||''})),
+      kcal:m.kcal,p:m.p,c:m.c,f:m.f,netRecipeG:m.netRecipeG,macroManual:!!m.macroManual,protein:!!m.protein,quick:!!m.quick,ings:m.ings,steps:m.steps||''})),
     userProducts: userProducts,
     offDBExtra: offDB.filter(o=>!baseFoods.some(b=>b[0]===o[0])),
     nextMealId: (typeof nextMealId!=='undefined'?nextMealId:100),
