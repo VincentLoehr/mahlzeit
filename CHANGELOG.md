@@ -2,6 +2,14 @@
 
 Die neuesten Änderungen stehen oben. Die kurzen Links öffnen den jeweiligen Commit mit allen Codeänderungen. Die Datumsangaben beziehen sich auf den Stand in GitHub.
 
+## 1.8.2 · Portionsgewicht und Gefäß
+
+29.12.2026 · [8ef59c9](https://github.com/VincentLoehr/mahlzeit/commit/8ef59c9f9304f906000f4f9922553b53e20809cd)
+
+- Beim Anlegen einer Charge schlägt die App das Rezeptgewicht oder die Zutatensumme ohne Gefäß vor. Erst mit der Auswahl eines Gefäßes wird dessen Gewicht abgezogen.
+- Die Vorschau zeigt die Kalorien pro Portion. Portionen über dem Nettogewicht werden beim Speichern der Charge abgefangen.
+- Manuelle Rezeptgewichte bleiben beim Synchronisieren erhalten. Neue Chargen verwenden ungerundete Nährwerte für die Portionsberechnung.
+
 ## 1.8.1 · Anmeldung startet wieder
 
 29.12.2026 · [8ebccd0](https://github.com/VincentLoehr/mahlzeit/commit/8ebccd01dc8d5445ee42511aa8dae9bbb63f4096)
