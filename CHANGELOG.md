@@ -2,6 +2,12 @@
 
 Die neuesten Änderungen stehen oben. Die kurzen Links öffnen den jeweiligen Commit mit allen Codeänderungen. Die Datumsangaben beziehen sich auf den Stand in GitHub.
 
+## 1.10.1 · Lesbare Mahlzeiten im Verlauf
+
+30.12.2026 · [6adc93f](https://github.com/VincentLoehr/mahlzeit/commit/6adc93f2002b4d6b6d8fc10ffa2deda6147a7386)
+
+- Gericht und Nährwerte nutzen die volle Breite der Karte. „Bearbeiten“ und „Weitere Portion“ stehen darunter. So bleiben Namen auf dem Handy lesbar und die Zahlen stehen zusammen mit ihren Einheiten.
+
 ## 1.10 · Vier aufklappbare Mahlzeiten
 
 29.12.2026 · [a50c74a](https://github.com/VincentLoehr/mahlzeit/commit/a50c74a7022a30bff757b152df2cc20231ced7a0)
