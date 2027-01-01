@@ -2,6 +2,16 @@
 
 Die neuesten Änderungen stehen oben. Die kurzen Links öffnen den jeweiligen Commit mit allen Codeänderungen. Die Datumsangaben beziehen sich auf den Stand in GitHub.
 
+## 1.11 · Zuverlässigeres Speichern im Tracker
+
+01.01.2027 · [967020b](https://github.com/VincentLoehr/mahlzeit/commit/967020b14701f27cd07e0c8106ee2a3437ed8238)
+
+- Im Tracker siehst du, ob die App deine Änderungen auf dem Gerät gesichert hat oder die Cloud sie bereits bestätigt hat. Tippe auf die Anzeige, um die Synchronisierung erneut anzustoßen.
+- Ausstehende Änderungen werden bei verfügbarem Browserspeicher lokal für dein Konto gesichert. Nach einem Verbindungsfehler versucht die App es automatisch erneut, auch nach erneutem Anmelden auf demselben Gerät im selben Browser.
+- Beim Speichern werden Fotos getrennt von den Mahlzeiten übertragen. Bereits eingebettete Bilder werden beim nächsten Speichern mit den privaten Dateien abgeglichen.
+- Die App sendet Änderungen nacheinander und prüft vor dem Überschreiben den Versionsstand. Gleichzeitig hinzugefügte Portionen lassen sich dank eigener Kennungen zusammenführen.
+- Die Sicherung gilt für neue Änderungen ab dieser Version. Sie kann frühere fehlgeschlagene Übertragungen nicht nachträglich wiederherstellen.
+
 ## 1.10.1 · Lesbare Mahlzeiten im Verlauf
 
 30.12.2026 · [6adc93f](https://github.com/VincentLoehr/mahlzeit/commit/6adc93f2002b4d6b6d8fc10ffa2deda6147a7386)
