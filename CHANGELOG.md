@@ -2,6 +2,14 @@
 
 Die neuesten Änderungen stehen oben. Die kurzen Links öffnen den jeweiligen Commit mit allen Codeänderungen. Die Datumsangaben beziehen sich auf den Stand in GitHub.
 
+## 1.12 · Kreatin, Speicherampel und App-Start
+
+02.01.2027 · [d31dc28](https://github.com/VincentLoehr/mahlzeit/commit/d31dc28a6d24ae7beaa3c9597d7550badfc2ed53)
+
+- Im Tracker direkt unter dem Datum „Kreatin genommen“ abhaken oder zurücknehmen. Das Häkchen gilt pro Tag und Profil, auch rückwirkend.
+- Der kleine Punkt neben „Tracker“ ist grün, sobald die Cloud den Stand bestätigt hat. Orange zeigt eine laufende Prüfung, ausstehende Änderungen oder eine unterbrochene Verbindung an. Auf die Statuszeile im Tracker tippen, um den Abgleich erneut zu starten.
+- Bei bestehender Sitzung startet die App mit einer Ladeansicht. Zugangsprüfung und Datenabruf laufen parallel. Die App zeigt persönliche Daten erst nach erfolgreicher Prüfung an.
+
 ## 1.11 · Zuverlässigeres Speichern im Tracker
 
 01.01.2027 · [967020b](https://github.com/VincentLoehr/mahlzeit/commit/967020b14701f27cd07e0c8106ee2a3437ed8238)
